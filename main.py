@@ -3,11 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.employee_routes import router as employee_router
 from app.attendance_routes import router as attendance_router
-from app.database import engine
-from app.models import Base
+# from app.database import engine
+# from app.models import Base
 
-# Create database tables
-Base.metadata.create_all(bind=engine)
+# Create database tables - Commented out for Railway deployment
+# Run the railway_schema.sql manually on Railway database instead
+# Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Employee Management System",
@@ -18,7 +19,8 @@ app = FastAPI(
 # ✅ CORS Configuration
 origins = [
     "http://localhost:5173",
-    "http://127.0.0.1:5173"
+    "http://127.0.0.1:5173",
+    "*"
 ]
 
 app.add_middleware(

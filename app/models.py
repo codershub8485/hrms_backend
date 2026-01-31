@@ -1,36 +1,31 @@
-from sqlalchemy import Column, Integer, String, DateTime, Date, Enum
+from sqlalchemy import Column, Integer, String, Date
 from sqlalchemy.sql import func
 from .database import Base
-import enum
 
 
 class Employee(Base):
     __tablename__ = "employees"
 
-    id = Column(Integer, primary_key=True, index=True)
-    employee_id = Column(String(50), unique=True, index=True, nullable=False)
+    # Use employee_id as primary key instead of autoincrement id
+    employee_id = Column(String(50), primary_key=True, index=True, nullable=False)
     full_name = Column(String(100), nullable=False)
     email = Column(String(100), unique=True, index=True, nullable=False)
     department = Column(String(100), nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-
-# ✅ ENUM VALUES MUST MATCH DB EXACTLY
-class AttendanceStatus(enum.Enum):
-    PRESENT = "PRESENT"
-    ABSENT = "ABSENT"
+    # Use VARCHAR instead of DATETIME for Railway compatibility
+    created_at = Column(String(50), nullable=False)
 
 
 class Attendance(Base):
     __tablename__ = "attendance"
 
-    id = Column(Integer, primary_key=True, index=True)
-    employee_id = Column(String(50), nullable=False, index=True)
-    attendance_date = Column(Date, nullable=False)
+    # Use composite primary key instead of autoincrement id
+    # No foreign key constraint for Railway compatibility
+    # Use VARCHAR instead of ENUM for Railway compatibility
+    employee_id = Column(String(50), primary_key=True, nullable=False)
+    attendance_date = Column(String(20), primary_key=True, nullable=False)  # Use VARCHAR instead of DATE
+    
+    # Use VARCHAR with constraint instead of ENUM
+    status = Column(String(10), nullable=False)  # Will store 'PRESENT' or 'ABSENT'
 
-    status = Column(
-        Enum(AttendanceStatus, name="attendancestatus"),
-        nullable=False
-    )
-
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # Use VARCHAR instead of DATETIME for Railway compatibility
+    created_at = Column(String(50), nullable=False)

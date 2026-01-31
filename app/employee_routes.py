@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
+from datetime import datetime
 from .database import get_db
 from .models import Employee
 from .schemas import EmployeeCreate, EmployeeResponse
@@ -33,8 +34,12 @@ async def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db
             }
         )
     
-    # Create new employee
-    db_employee = Employee(**employee.dict())
+    # Create new employee with current timestamp as string
+    current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    employee_data = employee.dict()
+    employee_data["created_at"] = current_time
+    
+    db_employee = Employee(**employee_data)
     db.add(db_employee)
     db.commit()
     db.refresh(db_employee)

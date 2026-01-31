@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from typing import List, Optional
-from datetime import date
+from datetime import datetime, date
 
 from .database import get_db
-from .models import Employee, Attendance, AttendanceStatus
+from .models import Employee, Attendance
 from .schemas import AttendanceCreate, AttendanceResponse
 
 router = APIRouter()
@@ -35,8 +35,20 @@ async def mark_attendance(
             }
         )
 
-    # ✅ Validate attendance date
-    if attendance.attendance_date > date.today():
+    # ✅ Validate attendance date (convert string to date for comparison)
+    try:
+        attendance_date_obj = datetime.strptime(attendance.attendance_date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "error": "Invalid date format",
+                "message": "Date must be in YYYY-MM-DD format",
+                "code": "INVALID_DATE_FORMAT"
+            }
+        )
+
+    if attendance_date_obj > date.today():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
@@ -67,11 +79,13 @@ async def mark_attendance(
             }
         )
 
-    # ✅ Create record (ENUM already validated by Pydantic)
+    # ✅ Create record with current timestamp as string
+    current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     db_attendance = Attendance(
         employee_id=attendance.employee_id,
         attendance_date=attendance.attendance_date,
-        status=AttendanceStatus(attendance.status)
+        status=attendance.status.value,
+        created_at=current_time
     )
 
     db.add(db_attendance)
@@ -87,8 +101,8 @@ async def mark_attendance(
 )
 async def get_employee_attendance(
     employee_id: str,
-    start_date: Optional[date] = Query(None),
-    end_date: Optional[date] = Query(None),
+    start_date: Optional[str] = Query(None, description="Filter attendance from this date (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="Filter attendance to this date (YYYY-MM-DD)"),
     db: Session = Depends(get_db)
 ):
     # ✅ Validate employee
@@ -110,6 +124,7 @@ async def get_employee_attendance(
         Attendance.employee_id == employee_id
     )
 
+    # Apply date filters (string comparison works for YYYY-MM-DD format)
     if start_date:
         query = query.filter(Attendance.attendance_date >= start_date)
     if end_date:
@@ -123,9 +138,9 @@ async def get_employee_attendance(
     response_model=List[AttendanceResponse]
 )
 async def get_all_attendance(
-    date_filter: Optional[date] = Query(None),
-    start_date: Optional[date] = Query(None),
-    end_date: Optional[date] = Query(None),
+    date_filter: Optional[str] = Query(None, description="Filter by specific date (YYYY-MM-DD)"),
+    start_date: Optional[str] = Query(None, description="Filter attendance from this date (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="Filter attendance to this date (YYYY-MM-DD)"),
     status_filter: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
@@ -141,7 +156,8 @@ async def get_all_attendance(
 
     if status_filter:
         status_upper = status_filter.upper()
-        if status_upper not in AttendanceStatus.__members__:
+        # Validate status manually since we're not using ENUM
+        if status_upper not in ['PRESENT', 'ABSENT']:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail={
@@ -151,9 +167,7 @@ async def get_all_attendance(
                 }
             )
 
-        query = query.filter(
-            Attendance.status == AttendanceStatus[status_upper]
-        )
+        query = query.filter(Attendance.status == status_upper)
 
     return query.order_by(
         Attendance.attendance_date.desc(),
